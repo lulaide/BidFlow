@@ -1,0 +1,26 @@
+{
+  "identities": [
+    {
+      "name": "bidflow",
+      "credentials": [
+        {
+          "accessKey": "bidflow",
+          "secretKey": "bidflowsecret"
+        }
+      ],
+      "actions": [
+        "Admin",
+        "Read",
+        "List",
+        "Tagging",
+        "Write"
+      ]
+    },
+    {
+      "name": "anonymous",
+      "actions": [
+        "Read:bidflow-media/*"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+# Go
+server/bin/
+*.exe
+*.out
+*.test
+
+# Node / Web
+web/node_modules/
+web/dist/
+web/.vite/
+
+# Env & IDE
+.env
+.env.local
+.DS_Store
+.idea/
+.vscode/

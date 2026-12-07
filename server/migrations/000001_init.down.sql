@@ -1,0 +1,9 @@
+DROP TABLE IF EXISTS auction_events;
+DROP TABLE IF EXISTS orders;
+DROP TABLE IF EXISTS bids;
+DROP TABLE IF EXISTS wallet_ledger;
+DROP TABLE IF EXISTS wallet_holds;
+DROP TABLE IF EXISTS auctions;
+DROP TABLE IF EXISTS wallets;
+DROP TABLE IF EXISTS media_objects;
+DROP TABLE IF EXISTS users;

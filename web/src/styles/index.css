@@ -1,0 +1,8 @@
+@import 'tailwindcss';
+@import '@cloudflare/kumo/styles/tailwind';
+@source '../../node_modules/@cloudflare/kumo/dist/**/*.{js,jsx,ts,tsx}';
+
+#root {
+  isolation: isolate;
+  min-height: 100vh;
+}
