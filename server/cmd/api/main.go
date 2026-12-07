@@ -12,6 +12,8 @@ import (
 
 	"bidflow/internal/config"
 	"bidflow/internal/handler"
+	"bidflow/internal/service"
+	"bidflow/internal/store"
 )
 
 func main() {
@@ -24,8 +26,53 @@ func main() {
 		os.Exit(1)
 	}
 
+	bootCtx, bootCancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer bootCancel()
+
+	db, err := store.OpenMySQL(bootCtx, cfg.MySQLDSN)
+	if err != nil {
+		logger.Error("failed to connect mysql", "error", err)
+		os.Exit(1)
+	}
+	sqlDB, _ := db.DB()
+	defer sqlDB.Close()
+
+	rdb, err := store.OpenRedis(bootCtx, cfg.RedisAddr, cfg.RedisPass, cfg.RedisDB)
+	if err != nil {
+		logger.Error("failed to connect redis", "error", err)
+		os.Exit(1)
+	}
+	defer rdb.Close()
+
+	s3Store, err := store.NewSeaweedS3Store(bootCtx, store.S3Config{
+		Endpoint:  cfg.S3Endpoint,
+		Region:    cfg.S3Region,
+		Bucket:    cfg.S3Bucket,
+		AccessKey: cfg.S3AccessKey,
+		SecretKey: cfg.S3SecretKey,
+	})
+	if err != nil {
+		logger.Error("failed to init s3 store", "error", err)
+		os.Exit(1)
+	}
+	if err := s3Store.EnsureBucket(bootCtx); err != nil {
+		logger.Error("failed to ensure s3 bucket", "bucket", cfg.S3Bucket, "error", err)
+		os.Exit(1)
+	}
+
+	userStore := store.NewUserStore(db)
+	sessionStore := store.NewRedisSessionStore(rdb)
+	authService := service.NewAuthService(userStore, sessionStore, cfg.SessionTTL, cfg.InitialBalanceFen)
+	mediaService := service.NewMediaService(userStore, s3Store)
+
 	router := handler.NewRouter(handler.RouterDeps{
-		InstanceID: cfg.InstanceID,
+		InstanceID:     cfg.InstanceID,
+		AllowedOrigins: cfg.AllowedOrigins,
+		SessionTTL:     cfg.SessionTTL,
+		CookieSecure:   cfg.CookieSecure,
+		Sessions:       sessionStore,
+		AuthService:    authService,
+		MediaService:   mediaService,
 	})
 
 	srv := &nethttp.Server{

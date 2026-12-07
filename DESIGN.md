@@ -32,7 +32,7 @@ flowchart LR
 | Go API | **Gin** + Go `log/slog`，作为极薄的 HTTP/SSE 传输层，负责路由、参数校验、Cookie Session 鉴权、Origin 防 CSRF、按路由超时与优雅停机 |
 | Go Worker | 与 API 共享 `internal/model` 和 `internal/service` 业务层，独立运行到期结算、Outbox 兜底补发和孤儿媒体清理 |
 | 数据库与迁移 | **GORM + MySQL InnoDB** + **golang-migrate**（官方 `migrate/migrate` 镜像执行版本化 `.up.sql` / `.down.sql`）。显式开启事务并用 `clause.Locking` 加行锁，时间统一取数据库 UTC |
-| Redis | 共享登录 Session、分布式限流（按用户/场次）以及跨实例事件广播 Pub/Sub |
+| Redis | 热点拍品读缓存（Cache-Aside + `singleflight` 防击穿 + 空值防穿透）、共享登录 Session、分布式限流（按用户/场次）以及跨实例事件广播 Pub/Sub |
 | 实时推送 | Gin 原生 SSE（`text/event-stream` + `http.Flusher`），前端使用原生 `EventSource`；统一事件序号支持断点续传与跳号合并回查 |
 | 媒体存储 | **SeaweedFS S3 API**（AWS SDK for Go v2），通过 `ObjectStore` 接口抽象 |
 | 前端 | Vite、React、TypeScript、React Router Data Mode、pnpm、Kumo UI（`@cloudflare/kumo`，含内置 `Chart` + `echarts/core`）、Tailwind CSS v4 |
@@ -140,8 +140,9 @@ Worker 周期扫描 `status = OPEN AND end_at <= UTC_TIMESTAMP(6)` 的场次，�
    - 各 API 实例按 `auction_id` 维护 Hub 与本机订阅者有界队列（例如容量 64）；队列满时主动断开慢连接，由客户端重连重同步，防止单连接拖垮内存。
    - Hub 记录本机已知 `lastSeq`：收到重复事件（`seq <= lastSeq`）直接忽略；检测到跳号（`seq > lastSeq + 1`）时，用 `singleflight` 按场次合并回查 MySQL 补齐缺失区间。
    - Redis 断线重连后，向本机活跃连接广播 `resync` 信号。
-4. **首屏一致性与断线续传**：
-   - 详情首屏在单一只读事务快照内返回场次状态、服务端当前 UTC 时间、水位 `version` 及最近 50 笔出价；价格曲线接口以该水位作为 `through` 查询，避免首屏与曲线口径不一致。
+4. **首屏一致性、热点读缓存与断线续传**：
+   - 公开拍品详情首屏采用 **Redis Cache-Aside 读缓存**：缓存命中直接返回；未命中时经 `singleflight` 合并回源 MySQL（防热点缓存失效瞬间击穿数据库），不存在的 `auction_id` 缓存短 TTL 空值（防缓存穿透）。出价与结拍事务提交后立即失效对应场次缓存；**所有写事务与资金校验严格以 MySQL 行锁为准**，绝不依赖缓存做交易决策。
+   - 回源详情首屏在单一只读事务快照内返回场次状态、服务端当前 UTC 时间、水位 `version` 及最近 50 笔出价；价格曲线接口以该水位作为 `through` 查询，避免首屏与曲线口径不一致。
    - SSE 连接建立严格执行「先登记到场次 Hub → 再按 `after` / `Last-Event-ID` 从 MySQL `auction_events` 补发 → 切换实时流」；超出补发上限时直接下发 `resync` 提示前端重读首屏。
    - 服务端定期发送心跳注释保活；Nginx 针对 SSE 路径关闭 `proxy_buffering`。
 
@@ -154,7 +155,7 @@ Worker 周期扫描 `status = OPEN AND end_at <= UTC_TIMESTAMP(6)` 的场次，�
 
 ## 前端设计与实时交互
 
-- **样式与组件**：使用 Tailwind CSS v4（扫描 `@cloudflare/kumo` 分发文件）与 Kumo UI 语义颜色构建表单、按钮、弹窗、状态徽章与钱包列表；React 根节点建立独立堆叠上下文确保弹层层级正确。
+- **样式与组件**：使用 Tailwind CSS v4（扫描 `@cloudflare/kumo` 分发文件）与 Kumo UI 语义颜色构建表单、按钮、弹窗、状态徽章与钱包列表；React 根节点建立独立堆叠上下文确保弹层层级正确。用户头像为可选项，未上传自定义头像时基于 `public_id` 确定性生成 Polymarket 风格的多色径向渐变头像。
 - **实时状态管理**：详情页使用原生 `EventSource`，按 `seq` 严格去重与顺序应用出价和状态变更；基于首屏返回的 `server_now` 计算时钟偏移校准倒计时；出价按钮自带客户端生成的 `request_id`，弱网重试不重复扣款。
 - **价格曲线**：使用 Kumo 内置 `Chart`（`@cloudflare/kumo/components/chart` + `echarts/core` 按需引入，`step: "end"`）绘制阶梯价格曲线，自动复用 Kumo 主题与 `ChartPalette`，悬停提示展示出价人公开昵称、UTC 转本地时间与格式化价格。
 

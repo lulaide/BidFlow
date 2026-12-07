@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -24,7 +25,7 @@ type Config struct {
 
 	SessionTTL        time.Duration
 	CookieSecure      bool
-	AllowedOrigin     string
+	AllowedOrigins    []string
 	InitialBalanceFen int64
 }
 
@@ -60,9 +61,20 @@ func Load() (Config, error) {
 		S3Region:          envString("S3_REGION", "us-east-1"),
 		SessionTTL:        sessionTTL,
 		CookieSecure:      cookieSecure,
-		AllowedOrigin:     envString("ALLOWED_ORIGIN", "http://localhost:8080"),
+		AllowedOrigins:    splitCSV(envString("ALLOWED_ORIGIN", "http://localhost:8080,http://localhost:5173,http://localhost:18081,http://localhost:18082")),
 		InitialBalanceFen: initialBalance,
 	}, nil
+}
+
+func splitCSV(raw string) []string {
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if trimmed := strings.TrimSpace(p); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out
 }
 
 func envString(key, fallback string) string {
