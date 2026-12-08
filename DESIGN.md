@@ -52,6 +52,8 @@ BidFlow/
 │   └── k8s/                      # Deployment / Service / Migration Job 清单
 ├── scripts/
 │   └── loadtest/                 # k6 热点读与并发抢拍压测脚本及资金对账校验
+├── tools/
+│   └── demobot/                  # 可选独立演示机器人（纯外部 HTTP 客户端，零侵入主服务）
 ├── server/
 │   ├── cmd/
 │   │   ├── api/                  # 依赖装配、Gin 服务启动与优雅停机
@@ -177,5 +179,5 @@ Worker 周期扫描 `status = OPEN AND end_at <= UTC_TIMESTAMP(6)` 的场次，�
 1. **k6 压测与资金守恒对账**：在 `scripts/loadtest/` 提供 k6 压测脚本：
    - **热点读压测**：高并发请求 `GET /api/auctions/:id` 与 `/api/auctions/hot`，实测 Redis Cache-Aside + `singleflight` + ZSET 热榜的 QPS、P99 与缓存命中率；
    - **并发抢拍压测**：多虚拟买家并发经 Nginx 打到双 API 实例高频抢拍同一场次并穿插重复 `request_id`，压测后自动核对 MySQL 0 死锁、0 负余额、幂等一致、`wallets.frozen_balance == SUM(ACTIVE holds)` 100% 守恒。
-2. **多实例一致性演练**：配合演示 Seed 数据，浏览器双标签分别连接 API A（`:18081`）/ API B（`:18082`）端口，验证登录/退出同步、A 端出价后 B 端毫秒级收到事件、防狙击倒计时同步与阶梯曲线更新，以及结拍后双端状态与唯一成交单一致。
+2. **多实例一致性演练与在线演示机器人（可选独立模块）**：`tools/demobot/` 作为完全独立于主服务的外部 HTTP 客户端（Compose `profiles: ["demo"]` 或 K8s 独立 Deployment 按需启停，零侵入主项目），维护多个带独立 CookieJar 的虚拟卖家/买家账号，通过真实 REST API 周期自动补发拍品（含定时开拍与快节奏在拍）并随机加价，保证公开演示站（如 `demo.tar.codes`）24 小时持续呈现鲜活的实时竞拍、热榜变化与阶梯价格曲线。浏览器双标签分别连接 API A（`:18081`）/ API B（`:18082`）端口，可直观验证双端实时同步。
 3. **故障恢复测试**：模拟 SSE 断网重连（`Last-Event-ID` 补发）、Redis 重启（重同步信号 + 限流进程内降级 + 公开页访客降级）、Worker 重启（租约过期后 Outbox 补发与幂等结算）。

@@ -13,6 +13,7 @@ import (
 	"bidflow/internal/config"
 	"bidflow/internal/handler"
 	"bidflow/internal/service"
+	"bidflow/internal/sse"
 	"bidflow/internal/store"
 )
 
@@ -70,6 +71,11 @@ func main() {
 	auctionCache := store.NewAuctionCache(rdb)
 	rateLimiter := store.NewHybridRateLimiter(rdb)
 	eventBus := store.NewRedisEventBus(rdb, eventStore)
+	sseHub := sse.NewHub(eventStore)
+
+	subCtx, subCancel := context.WithCancel(context.Background())
+	defer subCancel()
+	go sseHub.RunRedisSubscriber(subCtx, rdb)
 
 	authService := service.NewAuthService(userStore, sessionStore, cfg.SessionTTL, cfg.InitialBalanceFen)
 	mediaService := service.NewMediaService(userStore, s3Store)
@@ -93,6 +99,8 @@ func main() {
 		AuctionService: auctionService,
 		BidService:     bidService,
 		WalletService:  walletService,
+		SSEHub:         sseHub,
+		EventStore:     eventStore,
 	})
 
 	srv := &nethttp.Server{
@@ -119,6 +127,10 @@ func main() {
 	case <-sigCtx.Done():
 		logger.Info("shutting down api server", "instance_id", cfg.InstanceID)
 	}
+
+	// 优雅停机时先停 Redis 订阅并主动断开所有长连接 SSE，避免 srv.Shutdown 卡满超时。
+	subCancel()
+	sseHub.CloseAll()
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

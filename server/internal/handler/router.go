@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"bidflow/internal/service"
+	"bidflow/internal/sse"
 	"bidflow/internal/store"
 	"github.com/gin-gonic/gin"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -23,6 +24,8 @@ type RouterDeps struct {
 	AuctionService *service.AuctionService
 	BidService     *service.BidService
 	WalletService  *service.WalletService
+	SSEHub         *sse.Hub
+	EventStore     *store.EventStore
 }
 
 func NewRouter(deps RouterDeps) *gin.Engine {
@@ -91,6 +94,10 @@ func NewRouter(deps RouterDeps) *gin.Engine {
 			api.GET("/auctions/hot", auctionHandler.Hot)
 			api.GET("/auctions/:id", auctionHandler.Detail)
 			api.GET("/auctions/:id/curve", auctionHandler.PriceCurve)
+		}
+		if deps.SSEHub != nil {
+			sseHandler := NewSSEHandler(deps.InstanceID, deps.SSEHub, deps.EventStore)
+			api.GET("/auctions/:id/events", sseHandler.Stream)
 		}
 
 		protected := api.Group("", RequireAuth())
