@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bidflow
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bidflow-config
+  namespace: bidflow
+data:
+  HTTP_ADDR: ":8080"
+  WORKER_METRICS_ADDR: ":9091"
+  REDIS_ADDR: "redis.bidflow.svc.cluster.local:6379"
+  S3_ENDPOINT: "http://seaweedfs.bidflow.svc.cluster.local:8333"
+  S3_BUCKET: "bidflow-media"
+  S3_REGION: "us-east-1"
+  COOKIE_SECURE: "true"
+  ALLOWED_ORIGIN: "https://demo.tar.codes"
+  SESSION_TTL: "24h"
+  INITIAL_BALANCE_FEN: "1000000"
+  BID_RATE_USER_LIMIT: "20"
+  BID_RATE_AUCTION_LIMIT: "10"
+  BID_RATE_WINDOW: "5s"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: bidflow-secret
+  namespace: bidflow
+type: Opaque
+stringData:
+  MYSQL_DSN: "bidflow:CHANGE_ME@tcp(mysql.bidflow.svc.cluster.local:3306)/bidflow?charset=utf8mb4&parseTime=True&loc=UTC"
+  MIGRATE_MYSQL_URL: "mysql://bidflow:CHANGE_ME@tcp(mysql.bidflow.svc.cluster.local:3306)/bidflow?multiStatements=true"
+  REDIS_PASSWORD: ""
+  S3_ACCESS_KEY: "bidflow"
+  S3_SECRET_KEY: "CHANGE_ME"

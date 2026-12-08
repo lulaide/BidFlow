@@ -1,0 +1,33 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: bidflow-migrate
+  namespace: bidflow
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: migrate
+          image: migrate/migrate:v4.18.2
+          args:
+            - "-path"
+            - "/migrations"
+            - "-database"
+            - "$(MIGRATE_MYSQL_URL)"
+            - "up"
+          env:
+            - name: MIGRATE_MYSQL_URL
+              valueFrom:
+                secretKeyRef:
+                  name: bidflow-secret
+                  key: MIGRATE_MYSQL_URL
+          volumeMounts:
+            - name: migrations
+              mountPath: /migrations
+              readOnly: true
+      volumes:
+        - name: migrations
+          configMap:
+            name: bidflow-migrations

@@ -1,0 +1,38 @@
+# 可选部署：公开演示站（如 demo.tar.codes）实时机器人模拟器。
+# 纯外部 HTTP 客户端，不干扰主服务，随时可通过 kubectl delete -f 关闭。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bidflow-demobot
+  namespace: bidflow
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bidflow-demobot
+  template:
+    metadata:
+      labels:
+        app: bidflow-demobot
+    spec:
+      containers:
+        - name: demobot
+          image: ghcr.io/lulaide/bidflow-demobot:latest
+          env:
+            - name: TARGET_URL
+              value: "http://bidflow-api.bidflow.svc.cluster.local:8080"
+            - name: ORIGIN
+              value: "https://demo.tar.codes"
+            - name: MIN_LIVE_AUCTIONS
+              value: "5"
+            - name: BID_INTERVAL_MS
+              value: "2500"
+            - name: REFILL_INTERVAL_SEC
+              value: "15"
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi

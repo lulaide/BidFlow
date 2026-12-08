@@ -153,6 +153,20 @@ services:
     volumes:
       - ./deploy/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
 
+  # 可选独立演示机器人：通过 docker compose --profile demo up -d 按需启停，零侵入主服务
+  demobot:
+    profiles: ["demo"]
+    build:
+      context: ./tools/demobot
+    depends_on:
+      - proxy
+    environment:
+      TARGET_URL: "http://proxy"
+      ORIGIN: "${ALLOWED_ORIGIN:-http://localhost:8080}"
+      MIN_LIVE_AUCTIONS: "${DEMO_MIN_LIVE_AUCTIONS:-5}"
+      BID_INTERVAL_MS: "${DEMO_BID_INTERVAL_MS:-2500}"
+    restart: unless-stopped
+
 volumes:
   mysql_data:
   redis_data:
