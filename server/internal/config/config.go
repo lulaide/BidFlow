@@ -23,6 +23,7 @@ type Config struct {
 	S3SecretKey string
 	S3Region    string
 
+	WorkerMetricsAddr   string
 	SessionTTL          time.Duration
 	CookieSecure        bool
 	AllowedOrigins      []string
@@ -65,6 +66,7 @@ func Load() (Config, error) {
 	return Config{
 		InstanceID:          envString("INSTANCE_ID", "api-local"),
 		HTTPAddr:            envString("HTTP_ADDR", ":8080"),
+		WorkerMetricsAddr:   envString("WORKER_METRICS_ADDR", ":9091"),
 		MySQLDSN:            envString("MYSQL_DSN", "bidflow:bidflow@tcp(127.0.0.1:3306)/bidflow?charset=utf8mb4&parseTime=True&loc=UTC"),
 		RedisAddr:           envString("REDIS_ADDR", "127.0.0.1:6379"),
 		RedisPass:           envString("REDIS_PASSWORD", ""),

@@ -64,15 +64,17 @@ func main() {
 	auctionStore := store.NewAuctionStore(db)
 	bidStore := store.NewBidStore(db)
 	walletStore := store.NewWalletStore(db)
+	eventStore := store.NewEventStore(db)
 
 	sessionStore := store.NewRedisSessionStore(rdb)
 	auctionCache := store.NewAuctionCache(rdb)
 	rateLimiter := store.NewHybridRateLimiter(rdb)
+	eventBus := store.NewRedisEventBus(rdb, eventStore)
 
 	authService := service.NewAuthService(userStore, sessionStore, cfg.SessionTTL, cfg.InitialBalanceFen)
 	mediaService := service.NewMediaService(userStore, s3Store)
 	auctionService := service.NewAuctionService(db, auctionStore, auctionCache)
-	bidService := service.NewBidService(bidStore, auctionCache, rateLimiter, nil, service.BidRateConfig{
+	bidService := service.NewBidService(bidStore, auctionCache, rateLimiter, eventBus, service.BidRateConfig{
 		UserLimit:       cfg.BidRateUserLimit,
 		PerAuctionLimit: cfg.BidRateAuctionLimit,
 		Window:          cfg.BidRateWindow,

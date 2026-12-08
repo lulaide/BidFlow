@@ -204,6 +204,42 @@ type BidPlacedEventPayload struct {
 	Extended     bool    `json:"extended"`
 }
 
+type AuctionSoldEventPayload struct {
+	AuctionID      string        `json:"auction_id"`
+	Seq            uint64        `json:"seq"`
+	Version        uint64        `json:"version"`
+	Status         AuctionStatus `json:"status"`
+	OrderID        string        `json:"order_id"`
+	FinalPrice     int64         `json:"final_price"`
+	WinnerPublicID string        `json:"winner_public_id"`
+	WinnerNickname string        `json:"winner_nickname"`
+	SettledAt      string        `json:"settled_at"`
+}
+
+type AuctionUnsoldEventPayload struct {
+	AuctionID string        `json:"auction_id"`
+	Seq       uint64        `json:"seq"`
+	Version   uint64        `json:"version"`
+	Status    AuctionStatus `json:"status"`
+	SettledAt string        `json:"settled_at"`
+}
+
+// PubSubEventMessage 是跨实例 Redis Pub/Sub 通道上传输的统一事件信封。
+type PubSubEventMessage struct {
+	AuctionID uint64           `json:"auction_id"`
+	Seq       uint64           `json:"seq"`
+	EventType AuctionEventType `json:"event_type"`
+	Payload   json.RawMessage  `json:"payload"`
+}
+
+type SettleResult struct {
+	AuctionID uint64
+	Settled   bool
+	Outcome   AuctionStatus // SOLD 或 UNSOLD（Settled=true 时有效）
+	Order     *Order
+	Event     *AuctionEvent
+}
+
 type PlaceBidResult struct {
 	Bid          BidItem       `json:"bid"`
 	AuctionID    string        `json:"auction_id"`
