@@ -23,10 +23,13 @@ type Config struct {
 	S3SecretKey string
 	S3Region    string
 
-	SessionTTL        time.Duration
-	CookieSecure      bool
-	AllowedOrigins    []string
-	InitialBalanceFen int64
+	SessionTTL          time.Duration
+	CookieSecure        bool
+	AllowedOrigins      []string
+	InitialBalanceFen   int64
+	BidRateUserLimit    int
+	BidRateAuctionLimit int
+	BidRateWindow       time.Duration
 }
 
 func Load() (Config, error) {
@@ -46,23 +49,38 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	bidRateUserLimit, err := envInt("BID_RATE_USER_LIMIT", 20)
+	if err != nil {
+		return Config{}, err
+	}
+	bidRateAuctionLimit, err := envInt("BID_RATE_AUCTION_LIMIT", 10)
+	if err != nil {
+		return Config{}, err
+	}
+	bidRateWindow, err := envDuration("BID_RATE_WINDOW", 5*time.Second)
+	if err != nil {
+		return Config{}, err
+	}
 
 	return Config{
-		InstanceID:        envString("INSTANCE_ID", "api-local"),
-		HTTPAddr:          envString("HTTP_ADDR", ":8080"),
-		MySQLDSN:          envString("MYSQL_DSN", "bidflow:bidflow@tcp(127.0.0.1:3306)/bidflow?charset=utf8mb4&parseTime=True&loc=UTC"),
-		RedisAddr:         envString("REDIS_ADDR", "127.0.0.1:6379"),
-		RedisPass:         envString("REDIS_PASSWORD", ""),
-		RedisDB:           redisDB,
-		S3Endpoint:        envString("S3_ENDPOINT", "http://127.0.0.1:8333"),
-		S3Bucket:          envString("S3_BUCKET", "bidflow-media"),
-		S3AccessKey:       envString("S3_ACCESS_KEY", "bidflow"),
-		S3SecretKey:       envString("S3_SECRET_KEY", "bidflowsecret"),
-		S3Region:          envString("S3_REGION", "us-east-1"),
-		SessionTTL:        sessionTTL,
-		CookieSecure:      cookieSecure,
-		AllowedOrigins:    splitCSV(envString("ALLOWED_ORIGIN", "http://localhost:8080,http://localhost:5173,http://localhost:18081,http://localhost:18082")),
-		InitialBalanceFen: initialBalance,
+		InstanceID:          envString("INSTANCE_ID", "api-local"),
+		HTTPAddr:            envString("HTTP_ADDR", ":8080"),
+		MySQLDSN:            envString("MYSQL_DSN", "bidflow:bidflow@tcp(127.0.0.1:3306)/bidflow?charset=utf8mb4&parseTime=True&loc=UTC"),
+		RedisAddr:           envString("REDIS_ADDR", "127.0.0.1:6379"),
+		RedisPass:           envString("REDIS_PASSWORD", ""),
+		RedisDB:             redisDB,
+		S3Endpoint:          envString("S3_ENDPOINT", "http://127.0.0.1:8333"),
+		S3Bucket:            envString("S3_BUCKET", "bidflow-media"),
+		S3AccessKey:         envString("S3_ACCESS_KEY", "bidflow"),
+		S3SecretKey:         envString("S3_SECRET_KEY", "bidflowsecret"),
+		S3Region:            envString("S3_REGION", "us-east-1"),
+		SessionTTL:          sessionTTL,
+		CookieSecure:        cookieSecure,
+		AllowedOrigins:      splitCSV(envString("ALLOWED_ORIGIN", "http://localhost:8080,http://localhost:5173,http://localhost:18081,http://localhost:18082")),
+		InitialBalanceFen:   initialBalance,
+		BidRateUserLimit:    bidRateUserLimit,
+		BidRateAuctionLimit: bidRateAuctionLimit,
+		BidRateWindow:       bidRateWindow,
 	}, nil
 }
 

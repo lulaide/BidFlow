@@ -61,18 +61,36 @@ func main() {
 	}
 
 	userStore := store.NewUserStore(db)
+	auctionStore := store.NewAuctionStore(db)
+	bidStore := store.NewBidStore(db)
+	walletStore := store.NewWalletStore(db)
+
 	sessionStore := store.NewRedisSessionStore(rdb)
+	auctionCache := store.NewAuctionCache(rdb)
+	rateLimiter := store.NewHybridRateLimiter(rdb)
+
 	authService := service.NewAuthService(userStore, sessionStore, cfg.SessionTTL, cfg.InitialBalanceFen)
 	mediaService := service.NewMediaService(userStore, s3Store)
+	auctionService := service.NewAuctionService(db, auctionStore, auctionCache)
+	bidService := service.NewBidService(bidStore, auctionCache, rateLimiter, nil, service.BidRateConfig{
+		UserLimit:       cfg.BidRateUserLimit,
+		PerAuctionLimit: cfg.BidRateAuctionLimit,
+		Window:          cfg.BidRateWindow,
+	})
+	walletService := service.NewWalletService(walletStore)
 
 	router := handler.NewRouter(handler.RouterDeps{
 		InstanceID:     cfg.InstanceID,
 		AllowedOrigins: cfg.AllowedOrigins,
 		SessionTTL:     cfg.SessionTTL,
 		CookieSecure:   cfg.CookieSecure,
+		ReadinessCheck: sqlDB.PingContext,
 		Sessions:       sessionStore,
 		AuthService:    authService,
 		MediaService:   mediaService,
+		AuctionService: auctionService,
+		BidService:     bidService,
+		WalletService:  walletService,
 	})
 
 	srv := &nethttp.Server{

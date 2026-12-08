@@ -45,7 +45,7 @@ func RequestLogger() gin.HandlerFunc {
 	}
 }
 
-// OriginCheck defends state-changing endpoints against CSRF by validating Origin/Referer.
+// OriginCheck 对所有写请求校验 Origin/Referer 与 Sec-Fetch-Site，防御跨站 CSRF 攻击。
 func OriginCheck(allowedOrigins []string) gin.HandlerFunc {
 	allowed := make(map[string]struct{}, len(allowedOrigins))
 	for _, origin := range allowedOrigins {
@@ -59,7 +59,7 @@ func OriginCheck(allowedOrigins []string) gin.HandlerFunc {
 			return
 		}
 
-		// Explicit cross-site fetch metadata header from modern browsers is always rejected.
+		// 现代浏览器显式标记为 cross-site 的写请求直接拒绝。
 		if fetchSite := strings.ToLower(c.GetHeader("Sec-Fetch-Site")); fetchSite == "cross-site" {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
 				"error": ErrorBody{Code: "CSRF_REJECTED", Message: "cross-site request rejected"},
@@ -93,8 +93,8 @@ func OriginCheck(allowedOrigins []string) gin.HandlerFunc {
 	}
 }
 
-// OptionalAuth resolves the Redis session cookie if present.
-// When Redis fails, public routes continue as guest while protected routes return 503.
+// OptionalAuth 尝试解析 Redis 会话 Cookie；
+// Redis 故障时不中断请求，仅标记降级——公开路由按访客态放行，受保护路由由 RequireAuth 返回 503。
 func OptionalAuth(sessions store.SessionStore) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		token, err := c.Cookie(SessionCookieName)

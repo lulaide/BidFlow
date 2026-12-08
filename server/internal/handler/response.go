@@ -35,6 +35,8 @@ func mapDomainError(err error) (status int, code string, msg string) {
 		return http.StatusUnauthorized, "INVALID_CREDENTIALS", "invalid username or password"
 	case errors.Is(err, model.ErrUnauthorized):
 		return http.StatusUnauthorized, "UNAUTHORIZED", "authentication required"
+	case errors.Is(err, model.ErrSelfBidForbidden):
+		return http.StatusForbidden, "SELF_BID_FORBIDDEN", err.Error()
 	case errors.Is(err, model.ErrMediaNotOwned):
 		return http.StatusForbidden, "MEDIA_FORBIDDEN", err.Error()
 	case errors.Is(err, model.ErrForbidden):
@@ -43,14 +45,26 @@ func mapDomainError(err error) (status int, code string, msg string) {
 		return http.StatusNotFound, "NOT_FOUND", "resource not found"
 	case errors.Is(err, model.ErrUsernameTaken):
 		return http.StatusConflict, "USERNAME_TAKEN", "username already taken"
-	case errors.Is(err, model.ErrConflict):
-		return http.StatusConflict, "CONFLICT", err.Error()
+	case errors.Is(err, model.ErrIdempotencyConflict):
+		return http.StatusConflict, "IDEMPOTENCY_CONFLICT", err.Error()
+	case errors.Is(err, model.ErrAuctionNotStarted):
+		return http.StatusConflict, "AUCTION_NOT_STARTED", err.Error()
+	case errors.Is(err, model.ErrAuctionEnded):
+		return http.StatusConflict, "AUCTION_ENDED", err.Error()
+	case errors.Is(err, model.ErrAuctionNotOpen):
+		return http.StatusConflict, "AUCTION_NOT_OPEN", err.Error()
+	case errors.Is(err, model.ErrBidTooLow):
+		return http.StatusConflict, "BID_TOO_LOW", err.Error()
 	case errors.Is(err, model.ErrInsufficientFund):
 		return http.StatusConflict, "INSUFFICIENT_BALANCE", "insufficient available balance"
+	case errors.Is(err, model.ErrConflict):
+		return http.StatusConflict, "CONFLICT", err.Error()
 	case errors.Is(err, model.ErrFileTooLarge):
 		return http.StatusRequestEntityTooLarge, "FILE_TOO_LARGE", "uploaded file exceeds size limit"
 	case errors.Is(err, model.ErrUnsupportedMediaType):
 		return http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", err.Error()
+	case errors.Is(err, model.ErrRateLimited):
+		return http.StatusTooManyRequests, "RATE_LIMITED", err.Error()
 	case errors.Is(err, model.ErrServiceDegraded):
 		return http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "service temporarily unavailable, please retry"
 	default:
