@@ -355,6 +355,16 @@ func createDemoAuction(ctx context.Context, cfg botConfig, seller *botAccount, i
 	}
 
 	status, err := doJSON(ctx, cfg, seller.Client, http.MethodPost, "/api/auctions", body, nil)
+	if err == nil && status == http.StatusUnauthorized {
+		// 会话失效（例如 Redis 重启或过期）时自动重新登录并重试一次。
+		if loginErr := ensureLoggedIn(ctx, cfg, seller); loginErr == nil {
+			coverID = uploadCoverPNG(ctx, cfg, seller.Client, item.Palette)
+			if coverID != "" {
+				body["cover_media_id"] = coverID
+			}
+			status, err = doJSON(ctx, cfg, seller.Client, http.MethodPost, "/api/auctions", body, nil)
+		}
+	}
 	if err != nil || status != http.StatusCreated {
 		slog.Warn("failed to create demo auction", "title", item.Title, "status", status, "error", err)
 		return
@@ -406,6 +416,21 @@ func simulateOneBid(ctx context.Context, cfg botConfig, buyers []*botAccount) {
 	}, nil)
 	if err != nil {
 		return
+	}
+	if status == http.StatusUnauthorized {
+		// 会话失效时自动重登并补齐余额，然后重放本次出价。
+		if loginErr := ensureLoggedIn(ctx, cfg, bidder); loginErr != nil {
+			slog.Warn("demo bot re-login failed", "bot", bidder.Username, "error", loginErr)
+			return
+		}
+		_ = ensureBalance(ctx, cfg, bidder, 2_000_000)
+		status, err = doJSON(ctx, cfg, bidder.Client, http.MethodPost, "/api/auctions/"+auction.ID+"/bids", map[string]any{
+			"amount":     amount,
+			"request_id": reqID,
+		}, nil)
+		if err != nil {
+			return
+		}
 	}
 	if status == http.StatusConflict {
 		// 若余额不足，自动演示充值供下一轮使用。
