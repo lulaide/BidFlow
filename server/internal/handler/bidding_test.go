@@ -171,7 +171,13 @@ func TestBiddingCacheRankAndConcurrency(t *testing.T) {
 	}
 	var upcomingSnap model.AuctionDetailSnapshot
 	mustDecode(t, upcomingResp.Body.Bytes(), &upcomingSnap)
-	upcomingID, _ := strconv.ParseUint(upcomingSnap.Auction.ID, 10, 64)
+	if len(upcomingSnap.Auction.ID) != 26 {
+		t.Fatalf("expected 26-char ULID public_id, got %q", upcomingSnap.Auction.ID)
+	}
+	upcomingID, err := auctionSvc.ResolvePublicID(ctx, upcomingSnap.Auction.ID)
+	if err != nil {
+		t.Fatalf("resolve upcoming public_id: %v", err)
+	}
 	createdAuctionIDs = append(createdAuctionIDs, upcomingID)
 
 	if upcomingSnap.Auction.DisplayStatus != model.DisplayStatusUpcoming {
@@ -202,7 +208,13 @@ func TestBiddingCacheRankAndConcurrency(t *testing.T) {
 	}
 	var snipeSnap model.AuctionDetailSnapshot
 	mustDecode(t, snipeResp.Body.Bytes(), &snipeSnap)
-	snipeID, _ := strconv.ParseUint(snipeSnap.Auction.ID, 10, 64)
+	if len(snipeSnap.Auction.ID) != 26 {
+		t.Fatalf("expected 26-char ULID public_id, got %q", snipeSnap.Auction.ID)
+	}
+	snipeID, err := auctionSvc.ResolvePublicID(ctx, snipeSnap.Auction.ID)
+	if err != nil {
+		t.Fatalf("resolve snipe public_id: %v", err)
+	}
 	createdAuctionIDs = append(createdAuctionIDs, snipeID)
 
 	// Seller cannot bid on own auction -> 403
@@ -227,10 +239,11 @@ func TestBiddingCacheRankAndConcurrency(t *testing.T) {
 	if !snap2.CacheHit {
 		t.Fatalf("expected second detail read to hit Redis cache")
 	}
-	notFound1 := doJSON(router, http.MethodGet, "/api/auctions/999999999", nil, nil, "")
-	notFound2 := doJSON(router, http.MethodGet, "/api/auctions/999999999", nil, nil, "")
-	if notFound1.Code != http.StatusNotFound || notFound2.Code != http.StatusNotFound {
-		t.Fatalf("expected 404 on missing auction, got %d / %d", notFound1.Code, notFound2.Code)
+	notFound1 := doJSON(router, http.MethodGet, "/api/auctions/00000000000000000000000000", nil, nil, "")
+	notFound2 := doJSON(router, http.MethodGet, "/api/auctions/00000000000000000000000000", nil, nil, "")
+	numericIDResp := doJSON(router, http.MethodGet, "/api/auctions/"+strconv.FormatUint(snipeID, 10), nil, nil, "")
+	if notFound1.Code != http.StatusNotFound || notFound2.Code != http.StatusNotFound || numericIDResp.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 on missing/numeric auction id, got %d / %d / %d", notFound1.Code, notFound2.Code, numericIDResp.Code)
 	}
 
 	// 4. First bid triggers anti-snipe extension + invalidates cache; idempotent retry & same-leader diff freeze
@@ -308,7 +321,10 @@ func TestBiddingCacheRankAndConcurrency(t *testing.T) {
 	}
 	var raceSnap model.AuctionDetailSnapshot
 	mustDecode(t, raceResp.Body.Bytes(), &raceSnap)
-	raceAuctionID, _ := strconv.ParseUint(raceSnap.Auction.ID, 10, 64)
+	raceAuctionID, err := auctionSvc.ResolvePublicID(ctx, raceSnap.Auction.ID)
+	if err != nil {
+		t.Fatalf("resolve race public_id: %v", err)
+	}
 	createdAuctionIDs = append(createdAuctionIDs, raceAuctionID)
 
 	type buyerCred struct {

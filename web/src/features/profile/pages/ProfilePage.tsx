@@ -86,12 +86,9 @@ export function ProfilePage() {
     <div className="mx-auto grid max-w-xl gap-6">
       <div className="grid gap-1.5">
         <Text as="h1" variant="heading2">
-          个人资料设置
+          个人资料
         </Text>
-        <Text variant="secondary">
-          头像是可选项：未上传时基于你的公开标识{' '}
-          <span className="font-mono text-[0.9em]">{user.public_id}</span> 自动生成专属渐变头像。
-        </Text>
+        <Text variant="secondary">修改公开昵称或上传自定义头像，未上传时保留默认渐变头像。</Text>
       </div>
 
       <LayerCard className="ring-kumo-line px-6 py-5 shadow-sm ring">
@@ -127,7 +124,7 @@ export function ProfilePage() {
               label="公开昵称"
               value={nickname}
               onChange={(e) => setNickname(e.target.value)}
-              description="历史出价记录保留出价时的昵称快照，新出价将使用更新后的昵称。"
+              description="修改后将应用于后续新的出价与拍品展示。"
               required
             />
           </div>

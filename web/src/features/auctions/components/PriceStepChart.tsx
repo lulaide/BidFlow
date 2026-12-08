@@ -6,7 +6,7 @@ import { CanvasRenderer } from 'echarts/renderers';
 import { Chart } from '@cloudflare/kumo/components/chart';
 import type { KumoChartOption } from '@cloudflare/kumo/components/chart';
 import type { PriceCurvePoint } from '@/shared/api';
-import { formatCents, formatLocalDateTime, formatLocalTimeOnly } from '@/shared/lib/format';
+import { formatLocalDateTime, formatLocalTimeOnly, formatPrice } from '@/shared/lib/format';
 
 echarts.use([LineChart, GridComponent, TooltipComponent, CanvasRenderer]);
 
@@ -14,96 +14,154 @@ interface PriceStepChartProps {
   startPrice: number;
   startsAt: string;
   points: PriceCurvePoint[];
+  height?: number;
 }
 
 interface ChartDatum {
-  value: [string, number];
+  label: string;
+  priceYuan: number;
+  priceCents: number;
   bidder: string;
   bidSeq: number;
   isoTime: string;
 }
 
-export function PriceStepChart({ startPrice, startsAt, points }: PriceStepChartProps) {
+export function PriceStepChart({
+  startPrice,
+  startsAt,
+  points,
+  height = 290,
+}: PriceStepChartProps) {
   const options = useMemo<KumoChartOption>(() => {
     const seriesData: ChartDatum[] = [
       {
-        value: [formatLocalTimeOnly(startsAt), startPrice / 100],
+        label: formatLocalTimeOnly(startsAt),
+        priceYuan: startPrice / 100,
+        priceCents: startPrice,
         bidder: '起拍价',
         bidSeq: 0,
         isoTime: startsAt,
       },
       ...points.map((pt) => ({
-        value: [formatLocalTimeOnly(pt.created_at), pt.amount / 100] as [string, number],
+        label: formatLocalTimeOnly(pt.created_at),
+        priceYuan: pt.amount / 100,
+        priceCents: pt.amount,
         bidder: pt.bidder_nickname,
         bidSeq: pt.bid_seq,
         isoTime: pt.created_at,
       })),
     ];
 
-    const labels = seriesData.map((d, idx) => (idx === 0 ? '起拍' : `#${d.bidSeq}`));
+    const values = seriesData.map((d) => d.priceYuan);
+    const minVal = Math.min(...values);
+    const maxVal = Math.max(...values);
+    const pad = maxVal === minVal ? Math.max(10, minVal * 0.08) : (maxVal - minVal) * 0.14;
 
     return {
       animation: true,
-      animationDuration: 250,
+      animationDuration: 220,
       grid: {
-        left: 64,
-        right: 20,
-        top: 20,
-        bottom: 32,
+        left: 12,
+        right: 68,
+        top: 16,
+        bottom: 28,
       },
       tooltip: {
         trigger: 'axis',
+        backgroundColor: '#111827',
+        borderColor: '#1f2937',
+        borderWidth: 1,
+        padding: [8, 12],
+        textStyle: {
+          color: '#f9fafb',
+          fontSize: 12,
+        },
+        axisPointer: {
+          type: 'line',
+          lineStyle: {
+            color: '#94a3b8',
+            width: 1,
+            type: 'dashed',
+          },
+        },
         formatter: (params: unknown) => {
           const arr = Array.isArray(params) ? params : [params];
           const first = arr[0] as { dataIndex?: number } | undefined;
           const idx = first?.dataIndex ?? 0;
           const item = seriesData[idx];
           if (!item) return '';
-          const title = item.bidSeq === 0 ? '起拍基线' : `第 #${item.bidSeq} 笔出价`;
-          const priceStr = formatCents(Math.round(item.value[1] * 100));
+          const priceStr = formatPrice(item.priceCents);
+          const subtitle =
+            item.bidSeq === 0 ? '开拍起价' : `${escapeHTML(item.bidder)} · #${item.bidSeq}`;
           return [
-            `<div style="font-weight:600;margin-bottom:4px;">${title}</div>`,
-            `<div>出价人：${escapeHTML(item.bidder)}</div>`,
-            `<div>价格：<b>${priceStr}</b></div>`,
-            `<div style="opacity:0.75;font-size:12px;">${formatLocalDateTime(item.isoTime)}</div>`,
+            `<div style="font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;margin-bottom:2px;">${priceStr}</div>`,
+            `<div style="color:#d1d5db;">${subtitle}</div>`,
+            `<div style="color:#9ca3af;font-size:11px;margin-top:2px;">${formatLocalDateTime(item.isoTime)}</div>`,
           ].join('');
         },
       },
       xAxis: {
         type: 'category',
-        data: labels,
+        data: seriesData.map((d) => d.label),
         boundaryGap: false,
+        axisLine: { show: false },
+        axisTick: { show: false },
+        axisLabel: {
+          color: '#6b7280',
+          fontSize: 11,
+          margin: 10,
+        },
       },
       yAxis: {
         type: 'value',
-        scale: true,
+        position: 'right',
+        min: Math.max(0, Math.floor(minVal - pad)),
+        max: Math.ceil(maxVal + pad),
+        splitNumber: 4,
+        axisLine: { show: false },
+        axisTick: { show: false },
+        splitLine: {
+          lineStyle: {
+            color: 'rgba(148, 163, 184, 0.22)',
+            type: 'dashed',
+          },
+        },
         axisLabel: {
-          formatter: (val: number) => `¥${val}`,
+          color: '#6b7280',
+          fontSize: 11,
+          formatter: (val: number) => `¥${val.toLocaleString('zh-CN')}`,
         },
       },
       series: [
         {
-          name: '出价曲线',
+          name: '价格走势',
           type: 'line',
           step: 'end',
+          showSymbol: seriesData.length <= 2,
+          symbol: 'circle',
           symbolSize: 6,
           lineStyle: {
-            width: 2.5,
-            color: '#f6821f',
+            width: 2.2,
+            color: '#2563eb',
           },
           itemStyle: {
-            color: '#f6821f',
+            color: '#2563eb',
+            borderColor: '#ffffff',
+            borderWidth: 2,
           },
           areaStyle: {
-            color: 'rgba(246, 130, 31, 0.12)',
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: 'rgba(37, 99, 235, 0.16)' },
+              { offset: 1, color: 'rgba(37, 99, 235, 0.01)' },
+            ]),
           },
-          data: seriesData.map((d) => d.value[1]),
+          data: values,
         },
       ],
     };
   }, [startPrice, startsAt, points]);
 
-  return <Chart echarts={echarts} options={options} height={260} />;
+  return <Chart echarts={echarts} options={options} height={height} />;
 }
 
 function escapeHTML(raw: string): string {

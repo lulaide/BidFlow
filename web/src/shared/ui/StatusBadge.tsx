@@ -13,9 +13,9 @@ const STATUS_META: Record<
     appearance: 'dot' | 'filled';
   }
 > = {
-  LIVE: { label: '竞拍中', variant: 'success', appearance: 'dot' },
+  LIVE: { label: '进行中', variant: 'success', appearance: 'dot' },
   UPCOMING: { label: '即将开拍', variant: 'info', appearance: 'dot' },
-  SETTLING: { label: '结拍结算中', variant: 'warning', appearance: 'dot' },
+  SETTLING: { label: '结算中', variant: 'warning', appearance: 'dot' },
   SOLD: { label: '已成交', variant: 'orange', appearance: 'filled' },
   UNSOLD: { label: '已流拍', variant: 'neutral', appearance: 'filled' },
 };

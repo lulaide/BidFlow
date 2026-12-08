@@ -41,27 +41,32 @@ func (s *WalletStore) GetOverview(ctx context.Context, userID uint64, ledgerLimi
 		return nil, fmt.Errorf("query active holds: %w", err)
 	}
 
-	auctionTitles := make(map[uint64]string, len(holds))
+	type auctionMeta struct {
+		PublicID string
+		Title    string
+	}
+	auctionMetas := make(map[uint64]auctionMeta, len(holds))
 	if len(holds) > 0 {
 		auctionIDs := make([]uint64, 0, len(holds))
 		for _, h := range holds {
 			auctionIDs = append(auctionIDs, h.AuctionID)
 		}
 		var auctions []model.Auction
-		if err := s.db.WithContext(ctx).Select("id", "title").Where("id IN ?", auctionIDs).Find(&auctions).Error; err != nil {
+		if err := s.db.WithContext(ctx).Select("id", "public_id", "title").Where("id IN ?", auctionIDs).Find(&auctions).Error; err != nil {
 			return nil, fmt.Errorf("query hold auction titles: %w", err)
 		}
 		for _, a := range auctions {
-			auctionTitles[a.ID] = a.Title
+			auctionMetas[a.ID] = auctionMeta{PublicID: a.PublicID, Title: a.Title}
 		}
 	}
 
 	holdItems := make([]model.WalletHoldItem, 0, len(holds))
 	for _, h := range holds {
+		meta := auctionMetas[h.AuctionID]
 		holdItems = append(holdItems, model.WalletHoldItem{
 			ID:           strconv.FormatUint(h.ID, 10),
-			AuctionID:    strconv.FormatUint(h.AuctionID, 10),
-			AuctionTitle: auctionTitles[h.AuctionID],
+			AuctionID:    meta.PublicID,
+			AuctionTitle: meta.Title,
 			Amount:       h.Amount,
 			Status:       h.Status,
 			UpdatedAt:    h.UpdatedAt.UTC().Format(time.RFC3339),

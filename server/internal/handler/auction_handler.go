@@ -133,9 +133,9 @@ func (h *AuctionHandler) Hot(c *gin.Context) {
 }
 
 func (h *AuctionHandler) Detail(c *gin.Context) {
-	auctionID, err := service.ParseUint64ID(c.Param("id"))
+	auctionID, err := h.auctions.ResolvePublicID(c.Request.Context(), c.Param("id"))
 	if err != nil {
-		writeError(c, model.ErrNotFound)
+		writeError(c, err)
 		return
 	}
 	snap, err := h.auctions.GetDetail(c.Request.Context(), auctionID)
@@ -147,9 +147,9 @@ func (h *AuctionHandler) Detail(c *gin.Context) {
 }
 
 func (h *AuctionHandler) PriceCurve(c *gin.Context) {
-	auctionID, err := service.ParseUint64ID(c.Param("id"))
+	auctionID, err := h.auctions.ResolvePublicID(c.Request.Context(), c.Param("id"))
 	if err != nil {
-		writeError(c, model.ErrNotFound)
+		writeError(c, err)
 		return
 	}
 	var throughSeq uint64
@@ -170,9 +170,9 @@ func (h *AuctionHandler) PriceCurve(c *gin.Context) {
 }
 
 func (h *AuctionHandler) PlaceBid(c *gin.Context) {
-	auctionID, err := service.ParseUint64ID(c.Param("id"))
+	auctionID, err := h.auctions.ResolvePublicID(c.Request.Context(), c.Param("id"))
 	if err != nil {
-		writeError(c, model.ErrNotFound)
+		writeError(c, err)
 		return
 	}
 	var req placeBidRequest

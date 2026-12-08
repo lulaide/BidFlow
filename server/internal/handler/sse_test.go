@@ -153,7 +153,10 @@ func TestDualInstanceSSERealtimeAndReplay(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create auction: %v", err)
 	}
-	createdAuctionID, _ = strconv.ParseUint(snap.Auction.ID, 10, 64)
+	if len(snap.Auction.ID) != 26 {
+		t.Fatalf("expected 26-char ULID public_id, got %q", snap.Auction.ID)
+	}
+	createdAuctionID = snap.Auction.InternalID
 
 	// 1. 客户端直连 API B 订阅 SSE 流；在 API A 提交出价 -> API B 必须实时推给客户端。
 	sseCtx, sseCancel := context.WithTimeout(ctx, 5*time.Second)

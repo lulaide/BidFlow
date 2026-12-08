@@ -81,7 +81,7 @@ func (s *SettleStore) SettleAuction(ctx context.Context, auctionID uint64) (*mod
 			}
 
 			payload := model.AuctionUnsoldEventPayload{
-				AuctionID: strconv.FormatUint(auction.ID, 10),
+				AuctionID: auction.PublicID,
 				Seq:       nextVersion,
 				Version:   nextVersion,
 				Status:    model.AuctionStatusUnsold,
@@ -215,7 +215,7 @@ func (s *SettleStore) SettleAuction(ctx context.Context, auctionID uint64) (*mod
 		}
 
 		payload := model.AuctionSoldEventPayload{
-			AuctionID:      strconv.FormatUint(auction.ID, 10),
+			AuctionID:      auction.PublicID,
 			Seq:            nextVersion,
 			Version:        nextVersion,
 			Status:         model.AuctionStatusSold,

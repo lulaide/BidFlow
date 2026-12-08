@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"bidflow/internal/model"
@@ -27,6 +28,8 @@ type AuctionService struct {
 	auctions *store.AuctionStore
 	cache    *store.AuctionCache
 	sf       singleflight.Group
+	// public_id -> 内部 uint64 id 映射不可变，常驻进程内存避免热点读额外查库。
+	idCache sync.Map
 }
 
 func NewAuctionService(db *gorm.DB, auctions *store.AuctionStore, cache *store.AuctionCache) *AuctionService {
@@ -47,6 +50,36 @@ type CreateAuctionInput struct {
 	EndAt           time.Time
 	EnableAntiSnipe bool
 	MaxExtendSec    int64
+}
+
+// ResolvePublicID 将对外 26 位 ULID public_id 转为内部主键 ID（永不暴露自增主键）。
+// 命中内存缓存直接返回；未命中时经由短 TTL 空值缓存 + singleflight 防穿透查库。
+func (s *AuctionService) ResolvePublicID(ctx context.Context, publicID string) (uint64, error) {
+	key := strings.TrimSpace(publicID)
+	if len(key) != 26 {
+		return 0, model.ErrNotFound
+	}
+	if cached, ok := s.idCache.Load(key); ok {
+		return cached.(uint64), nil
+	}
+	if s.cache != nil && s.cache.IsPublicIDNotFound(ctx, key) {
+		return 0, model.ErrNotFound
+	}
+	val, err, _ := s.sf.Do("pub:"+key, func() (any, error) {
+		id, err := s.auctions.ResolveIDByPublicID(ctx, key)
+		if err != nil {
+			if errors.Is(err, model.ErrNotFound) && s.cache != nil {
+				_ = s.cache.SetPublicIDNotFound(ctx, key)
+			}
+			return uint64(0), err
+		}
+		s.idCache.Store(key, id)
+		return id, nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	return val.(uint64), nil
 }
 
 func (s *AuctionService) CreateAuction(ctx context.Context, sellerID uint64, in CreateAuctionInput) (*model.AuctionDetailSnapshot, error) {
@@ -96,7 +129,13 @@ func (s *AuctionService) CreateAuction(ctx context.Context, sellerID uint64, in 
 		maxEndAt = endAt.Add(extendSpan)
 	}
 
+	publicID, err := newULID()
+	if err != nil {
+		return nil, err
+	}
+
 	auction := &model.Auction{
+		PublicID:     publicID,
 		SellerID:     sellerID,
 		Title:        title,
 		Description:  desc,
@@ -113,6 +152,7 @@ func (s *AuctionService) CreateAuction(ctx context.Context, sellerID uint64, in 
 	if err := s.auctions.CreateAuction(ctx, auction); err != nil {
 		return nil, err
 	}
+	s.idCache.Store(auction.PublicID, auction.ID)
 
 	return s.auctions.GetAuctionDetailSnapshot(ctx, auction.ID, 50)
 }
@@ -218,7 +258,7 @@ func (s *AuctionService) GetHotAuctions(ctx context.Context, limit int) ([]model
 				}
 				entries = append(entries, redis.Z{
 					Score:  float64(item.BidCount),
-					Member: item.ID,
+					Member: strconv.FormatUint(item.InternalID, 10),
 				})
 			}
 			if len(entries) > 0 {

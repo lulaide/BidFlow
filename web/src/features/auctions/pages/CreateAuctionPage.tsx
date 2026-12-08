@@ -9,7 +9,7 @@ import { createAuction } from '@/features/auctions';
 import { uploadMedia } from '@/features/profile';
 
 const DURATION_PRESETS = [
-  { label: '3 分钟（快速演示）', minutes: 3 },
+  { label: '3 分钟', minutes: 3 },
   { label: '10 分钟', minutes: 10 },
   { label: '1 小时', minutes: 60 },
   { label: '24 小时', minutes: 24 * 60 },
@@ -126,9 +126,7 @@ export function CreateAuctionPage() {
         <Text as="h1" variant="heading2">
           发布新拍品
         </Text>
-        <Text variant="secondary">
-          支持立即开拍或定时开拍；定时拍品在未到开拍时间前仅展示倒计时，到点毫秒级自动开放出价。
-        </Text>
+        <Text variant="secondary">填写拍品信息与起拍规则，支持立即开拍或预约定时开拍。</Text>
       </div>
 
       <LayerCard className="ring-kumo-line px-6 py-5 shadow-sm ring">
@@ -151,7 +149,7 @@ export function CreateAuctionPage() {
               )}
               <div className="grid gap-1.5">
                 <Text size="sm" variant="secondary">
-                  支持 PNG / JPEG / WebP，最大 5 MB，服务端自动校验真实文件头。
+                  支持 PNG / JPEG / WebP 格式，文件不超过 5 MB。
                 </Text>
                 <label className="bg-kumo-control text-kumo-default ring-kumo-line hover:bg-kumo-tint inline-flex w-fit cursor-pointer items-center rounded-md px-3 py-1.5 text-sm font-medium ring-1">
                   {uploading ? '上传中…' : '选择封面图'}
@@ -217,7 +215,7 @@ export function CreateAuctionPage() {
             />
             {startMode === 'scheduled' && (
               <Input
-                label="选择开拍时间（本地时间，提交自动转 UTC）"
+                label="开拍时间"
                 type="datetime-local"
                 value={scheduledStartLocal}
                 onChange={(e) => setScheduledStartLocal(e.target.value)}

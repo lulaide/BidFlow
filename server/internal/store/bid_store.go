@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"time"
 
 	"bidflow/internal/model"
@@ -59,8 +58,8 @@ func (s *BidStore) PlaceBid(ctx context.Context, in PlaceBidTxInput) (*model.Pla
 				return model.ErrIdempotencyConflict
 			}
 			result = &model.PlaceBidResult{
-				Bid:          toBidItem(existingBid),
-				AuctionID:    strconv.FormatUint(auction.ID, 10),
+				Bid:          toBidItem(existingBid, auction.PublicID),
+				AuctionID:    auction.PublicID,
 				CurrentPrice: auction.CurrentPrice,
 				NextMinBid:   auction.NextMinBid(),
 				BidCount:     auction.BidCount,
@@ -293,9 +292,9 @@ func (s *BidStore) PlaceBid(ctx context.Context, in PlaceBidTxInput) (*model.Pla
 			return fmt.Errorf("update auction state: %w", err)
 		}
 
-		bidItem := toBidItem(bid)
+		bidItem := toBidItem(bid, auction.PublicID)
 		eventPayload := model.BidPlacedEventPayload{
-			AuctionID:    strconv.FormatUint(auction.ID, 10),
+			AuctionID:    auction.PublicID,
 			Seq:          auction.Version,
 			Version:      auction.Version,
 			Bid:          bidItem,
@@ -322,7 +321,7 @@ func (s *BidStore) PlaceBid(ctx context.Context, in PlaceBidTxInput) (*model.Pla
 
 		result = &model.PlaceBidResult{
 			Bid:          bidItem,
-			AuctionID:    strconv.FormatUint(auction.ID, 10),
+			AuctionID:    auction.PublicID,
 			CurrentPrice: auction.CurrentPrice,
 			NextMinBid:   auction.NextMinBid(),
 			BidCount:     auction.BidCount,

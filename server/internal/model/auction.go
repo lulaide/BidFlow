@@ -41,6 +41,7 @@ const (
 
 type Auction struct {
 	ID           uint64        `gorm:"primaryKey;autoIncrement"`
+	PublicID     string        `gorm:"column:public_id;type:char(26);not null;uniqueIndex"`
 	SellerID     uint64        `gorm:"column:seller_id;not null"`
 	Title        string        `gorm:"column:title;not null"`
 	Description  string        `gorm:"column:description;not null"`
@@ -147,6 +148,7 @@ type PublicUser struct {
 }
 
 type AuctionSummary struct {
+	InternalID    uint64        `json:"-"`
 	ID            string        `json:"id"`
 	Title         string        `json:"title"`
 	Description   string        `json:"description"`

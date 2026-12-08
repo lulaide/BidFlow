@@ -95,8 +95,8 @@ func NewRouter(deps RouterDeps) *gin.Engine {
 			api.GET("/auctions/:id", auctionHandler.Detail)
 			api.GET("/auctions/:id/curve", auctionHandler.PriceCurve)
 		}
-		if deps.SSEHub != nil {
-			sseHandler := NewSSEHandler(deps.InstanceID, deps.SSEHub, deps.EventStore)
+		if deps.SSEHub != nil && deps.AuctionService != nil {
+			sseHandler := NewSSEHandler(deps.InstanceID, deps.SSEHub, deps.EventStore, deps.AuctionService)
 			api.GET("/auctions/:id/events", sseHandler.Stream)
 		}
 

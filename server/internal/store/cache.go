@@ -15,13 +15,14 @@ import (
 )
 
 const (
-	auctionDetailKeyPrefix = "bidflow:auction:detail:"
-	hotRankZSetKey         = "bidflow:rank:hot_auctions"
-	nullCacheSentinel      = "__NULL__"
-	detailCacheBaseTTL     = 30 * time.Second
-	detailCacheJitterMax   = 10 * time.Second
-	nullCacheTTL           = 5 * time.Second
-	hotRankTTL             = 10 * time.Minute
+	auctionDetailKeyPrefix   = "bidflow:auction:detail:"
+	auctionPubNullKeyPrefix  = "bidflow:auction:pub_null:"
+	hotRankZSetKey           = "bidflow:rank:hot_auctions"
+	nullCacheSentinel        = "__NULL__"
+	detailCacheBaseTTL       = 30 * time.Second
+	detailCacheJitterMax     = 10 * time.Second
+	nullCacheTTL             = 5 * time.Second
+	hotRankTTL               = 10 * time.Minute
 )
 
 // AuctionCache 实现热点拍品详情的 Redis Cache-Aside 读缓存，以及基于 ZSET 的实时竞拍热榜。
@@ -88,6 +89,26 @@ func (c *AuctionCache) SetDetailNotFound(ctx context.Context, auctionID uint64) 
 		return nil
 	}
 	return c.client.Set(ctx, auctionDetailKey(auctionID), nullCacheSentinel, nullCacheTTL).Err()
+}
+
+// IsPublicIDNotFound 检查不存在的 public_id 是否命中短 TTL 空值缓存，防止随机 ULID 缓存穿透。
+func (c *AuctionCache) IsPublicIDNotFound(ctx context.Context, publicID string) bool {
+	if c == nil || c.client == nil {
+		return false
+	}
+	n, err := c.client.Exists(ctx, auctionPubNullKeyPrefix+publicID).Result()
+	if err == nil && n > 0 {
+		metrics.CacheRequestsTotal.WithLabelValues("auction_detail", "null_hit").Inc()
+		return true
+	}
+	return false
+}
+
+func (c *AuctionCache) SetPublicIDNotFound(ctx context.Context, publicID string) error {
+	if c == nil || c.client == nil {
+		return nil
+	}
+	return c.client.Set(ctx, auctionPubNullKeyPrefix+publicID, nullCacheSentinel, nullCacheTTL).Err()
 }
 
 func (c *AuctionCache) InvalidateDetail(ctx context.Context, auctionID uint64) error {

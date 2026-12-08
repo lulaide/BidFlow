@@ -155,7 +155,10 @@ func TestWorkerSettlementOutboxAndMediaGC(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create sold auction: %v", err)
 	}
-	soldAuctionID, _ := strconv.ParseUint(soldSnap.Auction.ID, 10, 64)
+	if len(soldSnap.Auction.ID) != 26 {
+		t.Fatalf("expected 26-char ULID public_id, got %q", soldSnap.Auction.ID)
+	}
+	soldAuctionID := soldSnap.Auction.InternalID
 	createdAuctionIDs = append(createdAuctionIDs, soldAuctionID)
 
 	bidRes, err := bidSvc.PlaceBid(ctx, service.PlaceBidInput{
@@ -214,7 +217,7 @@ func TestWorkerSettlementOutboxAndMediaGC(t *testing.T) {
 	}
 
 	// 验证已从 Redis ZSET 热榜移除。
-	if _, scoreErr := rdb.ZScore(ctx, "bidflow:rank:hot_auctions", soldSnap.Auction.ID).Result(); scoreErr == nil {
+	if _, scoreErr := rdb.ZScore(ctx, "bidflow:rank:hot_auctions", strconv.FormatUint(soldAuctionID, 10)).Result(); scoreErr == nil {
 		t.Fatalf("expected settled auction to be removed from hot rank zset")
 	}
 
@@ -235,7 +238,7 @@ func TestWorkerSettlementOutboxAndMediaGC(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create unsold auction: %v", err)
 	}
-	unsoldID, _ := strconv.ParseUint(unsoldSnap.Auction.ID, 10, 64)
+	unsoldID := unsoldSnap.Auction.InternalID
 	createdAuctionIDs = append(createdAuctionIDs, unsoldID)
 
 	if err := db.Model(&model.Auction{}).Where("id = ?", unsoldID).Updates(map[string]any{

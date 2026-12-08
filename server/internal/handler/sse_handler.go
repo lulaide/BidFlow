@@ -23,13 +23,15 @@ type SSEHandler struct {
 	instanceID string
 	hub        *sse.Hub
 	events     *store.EventStore
+	auctions   *service.AuctionService
 }
 
-func NewSSEHandler(instanceID string, hub *sse.Hub, events *store.EventStore) *SSEHandler {
+func NewSSEHandler(instanceID string, hub *sse.Hub, events *store.EventStore, auctions *service.AuctionService) *SSEHandler {
 	return &SSEHandler{
 		instanceID: instanceID,
 		hub:        hub,
 		events:     events,
+		auctions:   auctions,
 	}
 }
 
@@ -37,7 +39,7 @@ func NewSSEHandler(instanceID string, hub *sse.Hub, events *store.EventStore) *S
 // 严格遵循「先登记本机有界订阅队列 → 再按 Last-Event-ID / after 从 MySQL 补发 → 切换实时流」顺序，
 // 保证首屏快照与实时流之间绝不漏事件。
 func (h *SSEHandler) Stream(c *gin.Context) {
-	auctionID, err := service.ParseUint64ID(c.Param("id"))
+	auctionID, err := h.auctions.ResolvePublicID(c.Request.Context(), c.Param("id"))
 	if err != nil {
 		writeError(c, model.ErrNotFound)
 		return

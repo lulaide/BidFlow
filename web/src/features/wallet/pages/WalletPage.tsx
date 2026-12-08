@@ -10,7 +10,7 @@ import type {
   WalletOverview,
 } from '@/shared/api';
 import { formatCents, formatLocalDateTime } from '@/shared/lib/format';
-import { StatusBadge, UserAvatar } from '@/shared/ui';
+import { AuctionThumb, StatusBadge, UserAvatar } from '@/shared/ui';
 import { useAuth } from '@/features/auth';
 import { listMyAuctions, listMyBids, listMyOrders } from '@/features/auctions';
 import { getWalletOverview, topUpWallet } from '@/features/wallet';
@@ -109,11 +109,9 @@ export function WalletPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="grid gap-1.5">
           <Text as="h1" variant="heading2">
-            钱包与交易中心
+            我的资产
           </Text>
-          <Text variant="secondary">
-            出价领先时自动冻结资金，被反超后毫秒级释放回可用余额，结拍后自动核销并生成唯一成交单。
-          </Text>
+          <Text variant="secondary">查看可用余额、竞拍冻结明细、资金流水与成交记录。</Text>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -122,7 +120,7 @@ export function WalletPage() {
             loading={toppingUp}
             onClick={() => handleTopUp(100_000)}
           >
-            +¥1,000 演示充值
+            充值 ¥1,000
           </Button>
           <Button
             variant="primary"
@@ -130,7 +128,7 @@ export function WalletPage() {
             loading={toppingUp}
             onClick={() => handleTopUp(500_000)}
           >
-            +¥5,000 演示充值
+            充值 ¥5,000
           </Button>
         </div>
       </div>
@@ -273,17 +271,12 @@ export function WalletPage() {
                     className="flex flex-wrap items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
                   >
                     <div className="flex items-center gap-3">
-                      {order.cover_url ? (
-                        <img
-                          src={order.cover_url}
-                          alt={order.auction_title}
-                          className="ring-kumo-line h-12 w-16 rounded-md object-cover ring-1"
-                        />
-                      ) : (
-                        <div className="bg-kumo-recessed text-kumo-subtle flex h-12 w-16 items-center justify-center rounded-md text-xs">
-                          #{order.auction_id}
-                        </div>
-                      )}
+                      <AuctionThumb
+                        id={order.auction_id}
+                        title={order.auction_title}
+                        coverUrl={order.cover_url}
+                        size={44}
+                      />
                       <div className="grid gap-1">
                         <div className="flex items-center gap-2">
                           <Badge variant={order.role === 'BUYER' ? 'orange' : 'success'}>

@@ -43,7 +43,7 @@ export function RegisterPage() {
               创建账号
             </Text>
             <Text variant="secondary">
-              注册自动初始化站内虚拟钱包并赠送 ¥10,000.00 测试金，默认生成专属渐变头像。
+              新账号默认附赠 ¥10,000.00 体验金，注册后即可参与出价与发布。
             </Text>
           </div>
 
@@ -75,7 +75,7 @@ export function RegisterPage() {
               autoComplete="new-password"
             />
             <Button type="submit" variant="primary" loading={submitting} className="w-full">
-              注册并进入大厅
+              创建账号
             </Button>
           </form>
 

@@ -41,9 +41,7 @@ export function LoginPage() {
             <Text as="h1" variant="heading2">
               登录 BidFlow
             </Text>
-            <Text variant="secondary">
-              使用站内账号登录后即可参与实时竞拍、发布拍品与管理钱包。
-            </Text>
+            <Text variant="secondary">登录后即可参与竞拍、发布拍品及管理资产。</Text>
           </div>
 
           {error && <Banner variant="error" title="登录失败" description={error} />}
@@ -74,7 +72,7 @@ export function LoginPage() {
           <div className="text-kumo-subtle text-center text-sm">
             还没有账号？{' '}
             <Link to="/register" className="text-kumo-link font-medium hover:underline">
-              立即注册（赠 ¥10,000 演示余额）
+              立即注册
             </Link>
           </div>
         </div>

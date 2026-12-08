@@ -29,6 +29,25 @@ type ListAuctionsFilter struct {
 	PageSize int
 }
 
+func (s *AuctionStore) ResolveIDByPublicID(ctx context.Context, publicID string) (uint64, error) {
+	if len(publicID) != 26 {
+		return 0, model.ErrNotFound
+	}
+	var id uint64
+	err := s.db.WithContext(ctx).
+		Model(&model.Auction{}).
+		Select("id").
+		Where("public_id = ?", publicID).
+		Take(&id).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return 0, model.ErrNotFound
+		}
+		return 0, fmt.Errorf("resolve auction public_id: %w", err)
+	}
+	return id, nil
+}
+
 func (s *AuctionStore) CreateAuction(ctx context.Context, auction *model.Auction) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if auction.CoverMediaID != nil {
@@ -141,7 +160,7 @@ func (s *AuctionStore) GetAuctionDetailSnapshot(ctx context.Context, auctionID u
 
 		bidItems := make([]model.BidItem, 0, len(bids))
 		for _, b := range bids {
-			bidItems = append(bidItems, toBidItem(b))
+			bidItems = append(bidItems, toBidItem(b, auction.PublicID))
 		}
 
 		snapshot = &model.AuctionDetailSnapshot{
@@ -231,15 +250,15 @@ func (s *AuctionStore) GetLiveAuctionSummariesByIDs(ctx context.Context, ordered
 		return nil, nil, time.Time{}, err
 	}
 
-	byID := make(map[string]model.AuctionSummary, len(summaries))
+	byID := make(map[uint64]model.AuctionSummary, len(summaries))
 	for _, item := range summaries {
-		byID[item.ID] = item
+		byID[item.InternalID] = item
 	}
 
 	result := make([]model.AuctionSummary, 0, len(orderedIDs))
 	staleIDs := make([]uint64, 0)
 	for _, id := range orderedIDs {
-		item, ok := byID[strconv.FormatUint(id, 10)]
+		item, ok := byID[id]
 		if !ok || item.DisplayStatus != model.DisplayStatusLive {
 			staleIDs = append(staleIDs, id)
 			continue
@@ -306,7 +325,7 @@ func (s *AuctionStore) ListMyBids(ctx context.Context, bidderID uint64, limit in
 		isLeading := a.LeaderID != nil && *a.LeaderID == bidderID && b.Amount == a.CurrentPrice
 		items = append(items, model.MyBidItem{
 			ID:            strconv.FormatUint(b.ID, 10),
-			AuctionID:     strconv.FormatUint(b.AuctionID, 10),
+			AuctionID:     a.PublicID,
 			AuctionTitle:  a.Title,
 			BidSeq:        b.BidSeq,
 			Amount:        b.Amount,
@@ -374,7 +393,7 @@ func (s *AuctionStore) ListMyOrders(ctx context.Context, userID uint64, limit in
 		}
 		items = append(items, model.OrderItem{
 			ID:           strconv.FormatUint(o.ID, 10),
-			AuctionID:    strconv.FormatUint(o.AuctionID, 10),
+			AuctionID:    a.PublicID,
 			AuctionTitle: a.Title,
 			CoverURL:     mediaURLPtr(a.CoverMediaID, mediaMap),
 			Role:         role,
@@ -425,7 +444,8 @@ func (s *AuctionStore) hydrateAuctionSummaries(ctx context.Context, db *gorm.DB,
 		}
 
 		out = append(out, model.AuctionSummary{
-			ID:            strconv.FormatUint(a.ID, 10),
+			InternalID:    a.ID,
+			ID:            a.PublicID,
 			Title:         a.Title,
 			Description:   a.Description,
 			CoverURL:      mediaURLPtr(a.CoverMediaID, mediaMap),
@@ -506,10 +526,10 @@ func toPublicUser(u model.User, mediaMap map[uint64]model.MediaObject) model.Pub
 	}
 }
 
-func toBidItem(b model.Bid) model.BidItem {
+func toBidItem(b model.Bid, auctionPublicID string) model.BidItem {
 	return model.BidItem{
 		ID:             strconv.FormatUint(b.ID, 10),
-		AuctionID:      strconv.FormatUint(b.AuctionID, 10),
+		AuctionID:      auctionPublicID,
 		BidSeq:         b.BidSeq,
 		BidderPublicID: b.BidderPublicID,
 		BidderNickname: b.BidderNicknameSnapshot,
