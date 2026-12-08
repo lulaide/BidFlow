@@ -2,6 +2,12 @@
 @import '@cloudflare/kumo/styles/tailwind';
 @source '../../node_modules/@cloudflare/kumo/dist/**/*.{js,jsx,ts,tsx}';
 
+/* 固定右侧滚动条槽位，避免切换筛选标签或内容高度变化时页面左右抖动。 */
+html {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+}
+
 #root {
   isolation: isolate;
   min-height: 100vh;
