@@ -25,12 +25,16 @@ export const options = {
   },
 };
 
-function jsonHeaders() {
-  return {
+function jsonHeaders(sessionCookie) {
+  const headers = {
     'Content-Type': 'application/json',
     Accept: 'application/json',
     Origin: ORIGIN,
   };
+  if (sessionCookie) {
+    headers.Cookie = `bidflow_session=${sessionCookie}`;
+  }
+  return headers;
 }
 
 export function setup() {
@@ -66,6 +70,7 @@ export function setup() {
 }
 
 let registered = false;
+let sessionCookie = '';
 let lastReqId = '';
 let lastAmount = 0;
 
@@ -78,10 +83,13 @@ export default function (data) {
       { headers: jsonHeaders() },
     );
     check(reg, { 'buyer registered': (r) => r.status === 201 });
+    if (reg.cookies && reg.cookies.bidflow_session && reg.cookies.bidflow_session.length > 0) {
+      sessionCookie = reg.cookies.bidflow_session[0].value;
+    }
 
     // 给压测买家补充充足虚拟余额，避免压测过程中因余额耗尽提前退出。
     http.post(`${BASE_URL}/api/wallet/topup`, JSON.stringify({ amount: 50_000_000 }), {
-      headers: jsonHeaders(),
+      headers: jsonHeaders(sessionCookie),
     });
     registered = true;
   }
@@ -105,7 +113,7 @@ export default function (data) {
   const res = http.post(
     `${BASE_URL}/api/auctions/${data.auctionId}/bids`,
     JSON.stringify({ amount, request_id: reqId }),
-    { headers: jsonHeaders() },
+    { headers: jsonHeaders(sessionCookie) },
   );
 
   if (res.status === 201) {
